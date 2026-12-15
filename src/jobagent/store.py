@@ -88,6 +88,57 @@ class JobStore:
         rows = self.conn.execute("SELECT * FROM jobs ORDER BY score DESC").fetchall()
         return [self._row_to_job(r) for r in rows]
 
+    def query_jobs(
+        self,
+        source: str | None = None,
+        min_score: int = 0,
+        location: str | None = None,
+        sort_by: str = "score",
+        page: int = 1,
+        per_page: int = 20,
+    ) -> tuple[list[Job], int]:
+        conditions = ["score >= ?"]
+        params: list = [min_score]
+        if source:
+            conditions.append("source = ?")
+            params.append(source)
+        if location:
+            conditions.append("location LIKE ?")
+            params.append(f"%{location}%")
+
+        where = " AND ".join(conditions)
+        sort_col = {"score": "score DESC", "date": "created_at DESC", "authenticity": "authenticity_score DESC"}.get(sort_by, "score DESC")
+
+        count_row = self.conn.execute(f"SELECT COUNT(*) FROM jobs WHERE {where}", params).fetchone()
+        total = count_row[0]
+
+        offset = (page - 1) * per_page
+        rows = self.conn.execute(
+            f"SELECT * FROM jobs WHERE {where} ORDER BY {sort_col} LIMIT ? OFFSET ?",
+            params + [per_page, offset],
+        ).fetchall()
+        return [self._row_to_job(r) for r in rows], total
+
+    def get_stats(self) -> dict:
+        total = self.conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+        today_count = self.conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE created_at >= date('now')"
+        ).fetchone()[0]
+        avg_score = self.conn.execute("SELECT AVG(score) FROM jobs WHERE score > 0").fetchone()[0] or 0
+        flagged = self.conn.execute("SELECT COUNT(*) FROM jobs WHERE red_flags != ''").fetchone()[0]
+
+        sources = {}
+        for row in self.conn.execute("SELECT source, COUNT(*) FROM jobs GROUP BY source").fetchall():
+            sources[row[0]] = row[1]
+
+        return {
+            "total": total,
+            "new_today": today_count,
+            "avg_score": round(avg_score, 1),
+            "flagged": flagged,
+            "by_source": sources,
+        }
+
     @staticmethod
     def _row_to_job(row: sqlite3.Row) -> Job:
         flags = row["red_flags"].split("|") if row["red_flags"] else []

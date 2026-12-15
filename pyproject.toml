@@ -1,6 +1,6 @@
 [project]
 name = "jobagent"
-version = "0.2.0"
+version = "0.3.0"
 description = "Find internship/fresher software jobs, score them, check authenticity, notify via Telegram."
 requires-python = ">=3.11"
 dependencies = [
@@ -11,6 +11,10 @@ dependencies = [
     "beautifulsoup4>=4.12",
     "python-dotenv>=1.0",
     "pydantic>=2.0",
+    "fastapi>=0.115",
+    "uvicorn>=0.34",
+    "python-multipart>=0.0.9",
+    "pypdf>=5.0",
 ]
 
 [project.optional-dependencies]

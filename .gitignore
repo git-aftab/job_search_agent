@@ -8,3 +8,5 @@ build/
 .venv/
 jobagent.db
 sample-agentcore-websearch-agent-skill/
+node_modules/
+.next/

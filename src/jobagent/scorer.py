@@ -15,9 +15,9 @@ Job:
 Score 0-100 and give a one-line reason."""
 
 
-def score_job(job: Job) -> tuple[int, str]:
+def score_job(job: Job, profile_text: str | None = None) -> tuple[int, str]:
     prompt = SCORE_PROMPT.format(
-        profile=CANDIDATE_PROFILE,
+        profile=profile_text or CANDIDATE_PROFILE,
         title=job.title,
         company=job.company,
         location=job.location,

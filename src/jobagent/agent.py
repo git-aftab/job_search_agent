@@ -12,15 +12,20 @@ from jobagent.config import (
     MIN_SCORE,
     SEARCH_QUERIES,
 )
-from jobagent.filters import filter_jobs
+from jobagent.filters import filter_jobs, filter_jobs_with_profile
 from jobagent.models import Job
 from jobagent.notify import notify_jobs
+from jobagent.profile import UserProfile
 from jobagent.scorer import score_job
 from jobagent.sources import arbeitnow, ashby, greenhouse, jsearch, lever, remoteok, remotive, themuse
 from jobagent.store import JobStore
 
 
 def _merge_jobs(left: list[Job], right: list[Job]) -> list[Job]:
+    return left + right
+
+
+def _merge_logs(left: list[str], right: list[str]) -> list[str]:
     return left + right
 
 
@@ -32,6 +37,8 @@ class AgentState(TypedDict):
     verified: list[Job]
     notified: list[Job]
     store: JobStore
+    profile: UserProfile | None
+    logs: Annotated[list[str], _merge_logs]
 
 
 # --- Graph nodes ---
@@ -39,8 +46,10 @@ class AgentState(TypedDict):
 def ingest_node(state: AgentState) -> dict:
     """Fetch jobs from all configured live sources."""
     jobs: list[Job] = []
+    profile = state.get("profile")
+    queries = profile.to_search_queries() if profile else SEARCH_QUERIES
 
-    for query in SEARCH_QUERIES:
+    for query in queries:
         try:
             jobs.extend(remoteok.fetch(query))
         except Exception:
@@ -84,8 +93,9 @@ def ingest_node(state: AgentState) -> dict:
         except Exception:
             pass
 
-    print(f"📥 Ingested {len(jobs)} jobs from all sources")
-    return {"jobs": jobs}
+    msg = f"📥 Ingested {len(jobs)} jobs from all sources"
+    print(msg)
+    return {"jobs": jobs, "logs": [msg]}
 
 
 def dedupe_node(state: AgentState) -> dict:
@@ -96,29 +106,38 @@ def dedupe_node(state: AgentState) -> dict:
         if store.add(job):
             new_jobs.append(job)
     total = len(state["jobs"])
-    print(f"🔍 {len(new_jobs)} new jobs (skipped {total - len(new_jobs)} duplicates)")
-    return {"new_jobs": new_jobs}
+    msg = f"🔍 {len(new_jobs)} new jobs (skipped {total - len(new_jobs)} duplicates)"
+    print(msg)
+    return {"new_jobs": new_jobs, "logs": [msg]}
 
 
 def filter_node(state: AgentState) -> dict:
     """Apply keyword/location/seniority filters."""
-    filtered = filter_jobs(state["new_jobs"])
+    profile = state.get("profile")
+    if profile:
+        filtered = filter_jobs_with_profile(state["new_jobs"], profile)
+    else:
+        filtered = filter_jobs(state["new_jobs"])
     dropped = len(state["new_jobs"]) - len(filtered)
-    print(f"🏷️  {len(filtered)} passed filters (dropped {dropped})")
-    return {"filtered": filtered}
+    msg = f"🏷️  {len(filtered)} passed filters (dropped {dropped})"
+    print(msg)
+    return {"filtered": filtered, "logs": [msg]}
 
 
 def score_node(state: AgentState) -> dict:
     """Score each job against the candidate profile."""
+    profile = state.get("profile")
+    profile_text = profile.to_candidate_profile() if profile else None
     scored = []
     for job in state["filtered"]:
-        score, reason = score_job(job)
+        score, reason = score_job(job, profile_text)
         job.score = score
         job.score_reason = reason
         state["store"].update_score(job.url, score, reason)
         scored.append(job)
-    print(f"📊 Scored {len(scored)} jobs")
-    return {"scored": scored}
+    msg = f"📊 Scored {len(scored)} jobs"
+    print(msg)
+    return {"scored": scored, "logs": [msg]}
 
 
 def verify_node(state: AgentState) -> dict:
@@ -130,8 +149,9 @@ def verify_node(state: AgentState) -> dict:
         job.red_flags = red_flags
         state["store"].update_authenticity(job.url, auth_score, red_flags)
         verified.append(job)
-    print(f"✅ Verified {len(verified)} jobs")
-    return {"verified": verified}
+    msg = f"✅ Verified {len(verified)} jobs"
+    print(msg)
+    return {"verified": verified, "logs": [msg]}
 
 
 def notify_node(state: AgentState) -> dict:
@@ -140,8 +160,9 @@ def notify_node(state: AgentState) -> dict:
     notified = notify_jobs(worthy)
     for job in notified:
         state["store"].mark_notified(job.url)
-    print(f"📨 Sent {len(notified)} notifications ({len(worthy)} scored >= {MIN_SCORE})")
-    return {"notified": notified}
+    msg = f"📨 Sent {len(notified)} notifications ({len(worthy)} scored >= {MIN_SCORE})"
+    print(msg)
+    return {"notified": notified, "logs": [msg]}
 
 
 # --- Build the graph ---

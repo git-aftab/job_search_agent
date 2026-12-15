@@ -1,6 +1,12 @@
+from __future__ import annotations
+
 import re
+from typing import TYPE_CHECKING
 
 from jobagent.models import Job
+
+if TYPE_CHECKING:
+    from jobagent.profile import UserProfile
 
 WANTED_KEYWORDS = [
     "intern", "fresher", "junior", "entry level", "entry-level",
@@ -47,3 +53,23 @@ def passes_filter(job: Job) -> bool:
 
 def filter_jobs(jobs: list[Job]) -> list[Job]:
     return [j for j in jobs if passes_filter(j)]
+
+
+def passes_filter_with_profile(job: Job, profile: UserProfile) -> bool:
+    config = profile.to_filter_config()
+    text = f"{job.title} {job.description} {job.seniority}".lower()
+    location = job.location.lower()
+
+    for pattern in config["exclude_patterns"]:
+        if re.search(pattern, text):
+            return False
+
+    has_keyword = any(kw in text for kw in WANTED_KEYWORDS)
+    has_stack = any(kw in text for kw in config["wanted_stack"]) if config["wanted_stack"] else any(kw in text for kw in WANTED_STACK)
+    has_location = any(loc in location for loc in config["wanted_locations"]) if config["wanted_locations"] else (location == "" or True)
+
+    return (has_keyword or has_stack) and has_location
+
+
+def filter_jobs_with_profile(jobs: list[Job], profile: UserProfile) -> list[Job]:
+    return [j for j in jobs if passes_filter_with_profile(j, profile)]
