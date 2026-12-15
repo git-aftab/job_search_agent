@@ -1,7 +1,6 @@
-import json
 from unittest.mock import patch
 
-from jobagent.models import Job
+from jobagent.models import Job, AuthenticityResult
 from jobagent.authenticity import check_authenticity, _rule_based_flags, _has_free_mail_contact
 
 
@@ -13,8 +12,8 @@ def _job(**kw) -> Job:
 
 
 def test_clean_job():
-    mock_resp = json.dumps({"authenticity_score": 90, "red_flags": []})
-    with patch("jobagent.authenticity.complete", return_value=mock_resp):
+    mock_result = AuthenticityResult(authenticity_score=90, red_flags=[])
+    with patch("jobagent.authenticity.complete_structured", return_value=mock_result):
         score, flags = check_authenticity(_job())
         assert score == 90
         assert flags == []
@@ -39,15 +38,15 @@ def test_free_mail_contact():
 
 def test_multiple_red_flags_reduce_score():
     job = _job(description="Registration fee required. WhatsApp only. Contact jobs@gmail.com")
-    mock_resp = json.dumps({"authenticity_score": 80, "red_flags": ["Suspicious posting"]})
-    with patch("jobagent.authenticity.complete", return_value=mock_resp):
+    mock_result = AuthenticityResult(authenticity_score=80, red_flags=["Suspicious posting"])
+    with patch("jobagent.authenticity.complete_structured", return_value=mock_result):
         score, flags = check_authenticity(job)
         assert len(flags) >= 3
         assert score < 80
 
 
-def test_llm_parse_error_fallback():
-    with patch("jobagent.authenticity.complete", return_value="broken json"):
+def test_llm_error_fallback():
+    with patch("jobagent.authenticity.complete_structured", side_effect=Exception("API error")):
         score, flags = check_authenticity(_job())
         assert score == 50
         assert flags == []

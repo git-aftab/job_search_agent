@@ -1,0 +1,20 @@
+{
+  "data": [
+    {
+      "title": "Junior React Developer",
+      "company_name": "WebAgency",
+      "url": "https://arbeitnow.com/jobs/3001",
+      "location": "Remote, India",
+      "description": "Entry-level React developer. Build user interfaces for SaaS products. Freshers welcome.",
+      "created_at": "2026-12-08"
+    },
+    {
+      "title": "Senior Java Architect",
+      "company_name": "EnterpriseCo",
+      "url": "https://arbeitnow.com/jobs/3002",
+      "location": "Berlin, Germany",
+      "description": "10+ years Java experience. Microservices architecture lead.",
+      "created_at": "2026-12-09"
+    }
+  ]
+}

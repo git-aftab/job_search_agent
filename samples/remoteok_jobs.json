@@ -1,0 +1,23 @@
+[
+  {"legal": "https://remoteok.com/legal"},
+  {
+    "id": "1001",
+    "company": "RemoteTech",
+    "position": "Junior Backend Developer",
+    "url": "https://remoteok.com/remote-jobs/1001",
+    "location": "Remote",
+    "description": "Looking for a junior backend developer with Node.js and MongoDB experience. Freshers welcome.",
+    "date": "2026-12-10T00:00:00Z",
+    "tags": ["node", "mongodb", "backend"]
+  },
+  {
+    "id": "1002",
+    "company": "CloudCorp",
+    "position": "Senior DevOps Engineer",
+    "url": "https://remoteok.com/remote-jobs/1002",
+    "location": "Remote",
+    "description": "5+ years experience in Kubernetes and Terraform required.",
+    "date": "2026-12-11T00:00:00Z",
+    "tags": ["devops", "kubernetes"]
+  }
+]

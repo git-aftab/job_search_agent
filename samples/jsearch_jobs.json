@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "job_title": "Backend Developer Intern",
+      "employer_name": "IndianTechCo",
+      "job_apply_link": "https://linkedin.com/jobs/view/5001",
+      "job_city": "Bangalore",
+      "job_country": "India",
+      "job_description": "Backend intern role. Node.js, Express, MongoDB. 0-1 years experience.",
+      "job_employment_type": "INTERN",
+      "job_posted_at_datetime_utc": "2026-12-12T00:00:00Z"
+    },
+    {
+      "job_title": "Staff Software Engineer",
+      "employer_name": "USCorp",
+      "job_apply_link": "https://linkedin.com/jobs/view/5002",
+      "job_city": "San Francisco",
+      "job_country": "US",
+      "job_description": "8+ years experience. Distributed systems at scale.",
+      "job_employment_type": "FULLTIME",
+      "job_posted_at_datetime_utc": "2026-12-11T00:00:00Z"
+    }
+  ]
+}

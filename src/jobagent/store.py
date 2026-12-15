@@ -1,9 +1,8 @@
 import sqlite3
 from pathlib import Path
 
+from jobagent.config import DEFAULT_DB
 from jobagent.models import Job
-
-DEFAULT_DB = Path("jobagent.db")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (

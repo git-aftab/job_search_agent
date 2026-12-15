@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "name": "Software Engineering Intern",
+      "company": {"name": "TechGiant"},
+      "refs": {"landing_page": "https://themuse.com/jobs/4001"},
+      "locations": [{"name": "Mumbai, India"}],
+      "levels": [{"short_name": "entry"}],
+      "contents": "Join our engineering team as an intern. Work on React and Node.js projects. Great for freshers.",
+      "publication_date": "2026-12-07"
+    },
+    {
+      "name": "VP of Engineering",
+      "company": {"name": "BigCorp"},
+      "refs": {"landing_page": "https://themuse.com/jobs/4002"},
+      "locations": [{"name": "New York, NY"}],
+      "levels": [{"short_name": "senior"}],
+      "contents": "Lead engineering org of 200+. 15 years experience minimum.",
+      "publication_date": "2026-12-08"
+    }
+  ]
+}

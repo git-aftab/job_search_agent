@@ -1,4 +1,3 @@
-import os
 from unittest.mock import patch, MagicMock
 
 from jobagent.models import Job
@@ -33,16 +32,17 @@ def test_format_message_with_flags():
 def test_send_telegram_success():
     mock_resp = MagicMock()
     mock_resp.status_code = 200
-    env = {"TELEGRAM_BOT_TOKEN": "fake-token", "TELEGRAM_CHAT_ID": "fake-chat"}
-    with patch.dict(os.environ, env):
-        with patch("jobagent.notify.requests.post", return_value=mock_resp) as mock_post:
-            result = send_telegram(_job())
-            assert result is True
-            mock_post.assert_called_once()
+    with patch("jobagent.notify.TELEGRAM_BOT_TOKEN", "fake-token"), \
+         patch("jobagent.notify.TELEGRAM_CHAT_ID", "fake-chat"), \
+         patch("jobagent.notify.requests.post", return_value=mock_resp) as mock_post:
+        result = send_telegram(_job())
+        assert result is True
+        mock_post.assert_called_once()
 
 
 def test_send_telegram_no_token():
-    with patch.dict(os.environ, {"TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": ""}, clear=False):
+    with patch("jobagent.notify.TELEGRAM_BOT_TOKEN", ""), \
+         patch("jobagent.notify.TELEGRAM_CHAT_ID", ""):
         result = send_telegram(_job())
         assert result is False
 
@@ -50,9 +50,9 @@ def test_send_telegram_no_token():
 def test_notify_jobs():
     mock_resp = MagicMock()
     mock_resp.status_code = 200
-    env = {"TELEGRAM_BOT_TOKEN": "fake-token", "TELEGRAM_CHAT_ID": "fake-chat"}
-    with patch.dict(os.environ, env):
-        with patch("jobagent.notify.requests.post", return_value=mock_resp):
-            jobs = [_job(title="Job A"), _job(title="Job B")]
-            notified = notify_jobs(jobs)
-            assert len(notified) == 2
+    with patch("jobagent.notify.TELEGRAM_BOT_TOKEN", "fake-token"), \
+         patch("jobagent.notify.TELEGRAM_CHAT_ID", "fake-chat"), \
+         patch("jobagent.notify.requests.post", return_value=mock_resp):
+        jobs = [_job(title="Job A"), _job(title="Job B")]
+        notified = notify_jobs(jobs)
+        assert len(notified) == 2

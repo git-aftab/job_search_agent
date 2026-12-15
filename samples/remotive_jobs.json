@@ -1,0 +1,24 @@
+{
+  "jobs": [
+    {
+      "id": 2001,
+      "title": "Full Stack Intern",
+      "company_name": "StartupXYZ",
+      "url": "https://remotive.com/jobs/2001",
+      "candidate_required_location": "Worldwide",
+      "description": "React and Node.js intern position. Freshers with portfolio projects welcome.",
+      "job_type": "internship",
+      "publication_date": "2026-12-09"
+    },
+    {
+      "id": 2002,
+      "title": "ML Platform Engineer",
+      "company_name": "DataFlow",
+      "url": "https://remotive.com/jobs/2002",
+      "candidate_required_location": "US Only",
+      "description": "3+ years ML ops experience. PyTorch, Kubernetes.",
+      "job_type": "full_time",
+      "publication_date": "2026-12-10"
+    }
+  ]
+}

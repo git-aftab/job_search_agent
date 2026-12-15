@@ -1,8 +1,7 @@
-import json
 import re
 
-from jobagent.llm import complete
-from jobagent.models import Job
+from jobagent.llm import complete_structured
+from jobagent.models import AuthenticityResult, Job
 
 FREE_MAIL_DOMAINS = [
     "gmail.com", "yahoo.com", "hotmail.com", "outlook.com",
@@ -18,7 +17,7 @@ RULE_RED_FLAGS = {
     r"work\s*from\s*home.*\$?\d+.*per\s*(day|hour)": "Unrealistic pay claims",
 }
 
-AUTH_PROMPT = """Assess this job posting's authenticity. Return JSON only.
+AUTH_PROMPT = """Assess this job posting's authenticity.
 
 Job:
 - Title: {title}
@@ -27,8 +26,6 @@ Job:
 - Description: {description}
 
 Check for: fake companies, scam patterns, unrealistic promises, fees, missing company info.
-
-Return exactly: {{"authenticity_score": <0-100>, "red_flags": ["flag1", ...]}}
 High score = likely legitimate. Empty red_flags if none found."""
 
 
@@ -41,13 +38,12 @@ def check_authenticity(job: Job) -> tuple[int, list[str]]:
         url=job.url,
         description=job.description[:500],
     )
-    raw = complete(prompt)
     try:
-        data = json.loads(raw)
-        llm_score = max(0, min(100, int(data["authenticity_score"])))
-        llm_flags = data.get("red_flags", [])
+        result = complete_structured(prompt, AuthenticityResult)
+        llm_score = result.authenticity_score
+        llm_flags = result.red_flags
         red_flags.extend(f for f in llm_flags if f not in red_flags)
-    except (json.JSONDecodeError, KeyError, ValueError):
+    except Exception:
         llm_score = 50
 
     penalty = len(red_flags) * 15

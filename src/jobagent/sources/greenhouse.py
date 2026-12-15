@@ -1,7 +1,18 @@
 import json
 from pathlib import Path
 
+import requests
+
+from jobagent.config import GREENHOUSE_API
 from jobagent.models import Job
+
+
+def fetch_live(company: str) -> list[Job]:
+    url = GREENHOUSE_API.format(company=company)
+    resp = requests.get(url, params={"content": "true"}, timeout=15)
+    resp.raise_for_status()
+    data = resp.json()
+    return parse_response(data, company)
 
 
 def parse_response(data: dict, company_name: str = "") -> list[Job]:
@@ -22,7 +33,7 @@ def parse_response(data: dict, company_name: str = "") -> list[Job]:
                 url=item["absolute_url"],
                 source="greenhouse",
                 location=item.get("location", {}).get("name", ""),
-                description=description,
+                description=description[:1000],
                 seniority=seniority,
                 posted_at=item.get("updated_at", ""),
             )

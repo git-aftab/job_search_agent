@@ -1,10 +1,7 @@
-import os
-
 import requests
 
+from jobagent.config import TELEGRAM_API_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 from jobagent.models import Job
-
-TELEGRAM_API = "https://api.telegram.org/bot{token}/sendMessage"
 
 
 def format_message(job: Job) -> str:
@@ -23,17 +20,14 @@ def format_message(job: Job) -> str:
 
 
 def send_telegram(job: Job) -> bool:
-    token = os.environ.get("TELEGRAM_BOT_TOKEN", "")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID", "")
-
-    if not token or not chat_id:
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         return False
 
     message = format_message(job)
     resp = requests.post(
-        TELEGRAM_API.format(token=token),
+        TELEGRAM_API_URL.format(token=TELEGRAM_BOT_TOKEN),
         json={
-            "chat_id": chat_id,
+            "chat_id": TELEGRAM_CHAT_ID,
             "text": message,
             "parse_mode": "Markdown",
             "disable_web_page_preview": True,

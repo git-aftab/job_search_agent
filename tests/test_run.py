@@ -1,61 +1,79 @@
-import json
 import tempfile
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from jobagent.run import ingest, dedupe, run
-from jobagent.store import JobStore
-
-SAMPLES = Path(__file__).parent.parent / "samples"
+from jobagent.models import Job, ScoreResult, AuthenticityResult
+from jobagent.run import run
 
 
-def test_ingest_all_sources():
-    jobs = ingest(SAMPLES)
-    assert len(jobs) >= 6
-    sources = {j.source for j in jobs}
-    assert sources == {"gmail", "greenhouse", "lever", "ashby"}
-
-
-def test_dedupe_skips_duplicates():
-    tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-    tmp.close()
-    store = JobStore(Path(tmp.name))
-    jobs = ingest(SAMPLES)
-    first_run = dedupe(jobs, store)
-    second_run = dedupe(jobs, store)
-    assert len(first_run) >= 6
-    assert len(second_run) == 0
-    store.close()
-
-
-def test_full_pipeline_idempotent():
+def test_run_pipeline():
     tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
     tmp.close()
     db_path = Path(tmp.name)
 
-    mock_resp = MagicMock()
-    mock_resp.status_code = 200
+    mock_jobs = [
+        Job(company="TestCo", title="Backend Intern", url="https://test.com/run-1", source="remoteok",
+            location="Bangalore, India", description="Node.js Express MongoDB. Freshers welcome."),
+    ]
+    mock_score = ScoreResult(score=75, reason="Decent match")
+    mock_auth = AuthenticityResult(authenticity_score=85, red_flags=[])
+    mock_tg = MagicMock()
+    mock_tg.status_code = 200
 
-    with patch("jobagent.notify.requests.post", return_value=mock_resp):
-        result1 = run(SAMPLES, db_path)
-        result2 = run(SAMPLES, db_path)
+    with patch("jobagent.agent.remoteok.fetch", return_value=mock_jobs), \
+         patch("jobagent.agent.remotive.fetch", return_value=[]), \
+         patch("jobagent.agent.arbeitnow.fetch", return_value=[]), \
+         patch("jobagent.agent.themuse.fetch", return_value=[]), \
+         patch("jobagent.agent.jsearch.fetch", return_value=[]), \
+         patch("jobagent.agent.greenhouse.fetch_live", return_value=[]), \
+         patch("jobagent.agent.lever.fetch_live", return_value=[]), \
+         patch("jobagent.agent.ashby.fetch_live", return_value=[]), \
+         patch("jobagent.scorer.complete_structured", return_value=mock_score), \
+         patch("jobagent.authenticity.complete_structured", return_value=mock_auth), \
+         patch("jobagent.notify.TELEGRAM_BOT_TOKEN", "fake"), \
+         patch("jobagent.notify.TELEGRAM_CHAT_ID", "fake"), \
+         patch("jobagent.notify.requests.post", return_value=mock_tg):
+        result = run(db_path)
+        assert "notified" in result
+        assert len(result["notified"]) >= 1
 
-    assert len(result1) >= 1
-    assert len(result2) == 0
 
-
-def test_pipeline_scores_and_verifies():
+def test_run_idempotent():
     tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
     tmp.close()
     db_path = Path(tmp.name)
 
-    mock_resp = MagicMock()
-    mock_resp.status_code = 200
+    mock_jobs = [
+        Job(company="TestCo", title="Backend Intern", url="https://test.com/run-2", source="remoteok",
+            location="Remote", description="Node.js fresher role"),
+    ]
+    mock_score = ScoreResult(score=70, reason="OK match")
+    mock_auth = AuthenticityResult(authenticity_score=80, red_flags=[])
+    mock_tg = MagicMock()
+    mock_tg.status_code = 200
 
-    with patch("jobagent.notify.requests.post", return_value=mock_resp):
-        result = run(SAMPLES, db_path)
-
-    for job in result:
-        assert job.score >= 50
-        assert job.score_reason != ""
-        assert job.authenticity_score >= 0
+    patches = [
+        patch("jobagent.agent.remoteok.fetch", return_value=mock_jobs),
+        patch("jobagent.agent.remotive.fetch", return_value=[]),
+        patch("jobagent.agent.arbeitnow.fetch", return_value=[]),
+        patch("jobagent.agent.themuse.fetch", return_value=[]),
+        patch("jobagent.agent.jsearch.fetch", return_value=[]),
+        patch("jobagent.agent.greenhouse.fetch_live", return_value=[]),
+        patch("jobagent.agent.lever.fetch_live", return_value=[]),
+        patch("jobagent.agent.ashby.fetch_live", return_value=[]),
+        patch("jobagent.scorer.complete_structured", return_value=mock_score),
+        patch("jobagent.authenticity.complete_structured", return_value=mock_auth),
+        patch("jobagent.notify.TELEGRAM_BOT_TOKEN", "fake"),
+        patch("jobagent.notify.TELEGRAM_CHAT_ID", "fake"),
+        patch("jobagent.notify.requests.post", return_value=mock_tg),
+    ]
+    for p in patches:
+        p.start()
+    try:
+        result1 = run(db_path)
+        result2 = run(db_path)
+        assert len(result1["notified"]) >= 1
+        assert len(result2["notified"]) == 0
+    finally:
+        for p in patches:
+            p.stop()
