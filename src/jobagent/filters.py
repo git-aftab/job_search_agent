@@ -89,7 +89,7 @@ def passes_filter_with_profile(job: Job, profile: UserProfile) -> bool:
 
     has_entry_keyword = any(kw in text for kw in ENTRY_LEVEL_KEYWORDS)
     has_stack = any(kw in text for kw in config["wanted_stack"]) if config["wanted_stack"] else any(kw in text for kw in WANTED_STACK)
-    has_location = any(loc in location for loc in config["wanted_locations"]) if config["wanted_locations"] else (location == "" or True)
+    has_location = any(loc in location for loc in config["wanted_locations"]) if config["wanted_locations"] else True
 
     return (has_entry_keyword or has_stack) and has_location
 

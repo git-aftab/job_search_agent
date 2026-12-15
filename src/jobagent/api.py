@@ -66,6 +66,9 @@ def save_profile(data: ProfileUpdate):
     ps = _get_profile_store()
     ps.save(profile)
     ps.close()
+    store = _get_store()
+    store.reset_eval_status()
+    store.close()
     return {"ok": True, "profile": profile.model_dump()}
 
 
@@ -128,13 +131,14 @@ def job_stats():
 
 @app.post("/api/run")
 def trigger_run():
-    if _pipeline_state["running"]:
-        return {"ok": False, "error": "Pipeline already running"}
+    with _pipeline_lock:
+        if _pipeline_state["running"]:
+            return {"ok": False, "error": "Pipeline already running"}
+        _pipeline_state["running"] = True
+        _pipeline_state["logs"] = ["Pipeline started..."]
 
     def _run_pipeline():
         from jobagent.run import run as run_pipeline
-        _pipeline_state["running"] = True
-        _pipeline_state["logs"] = ["Pipeline started..."]
         try:
             result = run_pipeline()
             logs = result.get("logs", [])
@@ -143,8 +147,9 @@ def trigger_run():
         except Exception as e:
             _pipeline_state["logs"].append(f"Pipeline error: {e}")
         finally:
-            _pipeline_state["running"] = False
-            _pipeline_state["last_run_at"] = datetime.now(UTC).isoformat()
+            with _pipeline_lock:
+                _pipeline_state["running"] = False
+                _pipeline_state["last_run_at"] = datetime.now(UTC).isoformat()
 
     thread = threading.Thread(target=_run_pipeline, daemon=True)
     thread.start()

@@ -124,52 +124,75 @@ def filter_node(state: AgentState) -> dict:
     else:
         passed = filter_jobs(all_jobs)
 
+    passed_urls = set()
     for job in passed:
         store.mark_passed_filter(job.url)
+        passed_urls.add(job.url)
 
-    new_passed = [j for j in state["new_jobs"] if any(p.url == j.url for p in passed)]
     dropped = len(all_jobs) - len(passed)
     msg = f"🏷️  {len(passed)} passed filters (dropped {dropped} from {len(all_jobs)} total)"
     print(msg)
-    return {"filtered": new_passed, "logs": [msg]}
+    return {"filtered": passed, "logs": [msg]}
 
 
 def score_node(state: AgentState) -> dict:
-    """Score each job against the candidate profile."""
+    """Score ALL pending jobs against the candidate profile."""
+    store = state["store"]
     profile = state.get("profile")
     profile_text = profile.to_candidate_profile() if profile else None
+
+    pending = store.get_pending_scoring()
     scored = []
-    for job in state["filtered"]:
+    failed = 0
+    for job in pending:
+        store.set_eval_status(job.url, "processing")
         score, reason = score_job(job, profile_text)
-        job.score = score
-        job.score_reason = reason
-        state["store"].update_score(job.url, score, reason)
-        scored.append(job)
-    msg = f"📊 Scored {len(scored)} jobs"
+        if reason.startswith("Scoring error:"):
+            store.set_eval_status(job.url, "failed")
+            failed += 1
+        else:
+            job.score = score
+            job.score_reason = reason
+            store.update_score(job.url, score, reason)
+            store.set_eval_status(job.url, "completed")
+            scored.append(job)
+
+    msg = f"📊 Scored {len(scored)} jobs ({failed} failed, {len(pending)} pending)"
     print(msg)
     return {"scored": scored, "logs": [msg]}
 
 
 def verify_node(state: AgentState) -> dict:
-    """Check authenticity of scored jobs."""
+    """Check authenticity of ALL pending jobs (independent of scoring)."""
+    store = state["store"]
+    pending = store.get_pending_auth()
     verified = []
-    for job in state["scored"]:
-        auth_score, red_flags = check_authenticity(job)
-        job.authenticity_score = auth_score
-        job.red_flags = red_flags
-        state["store"].update_authenticity(job.url, auth_score, red_flags)
-        verified.append(job)
-    msg = f"✅ Verified {len(verified)} jobs"
+    failed = 0
+    for job in pending:
+        store.set_auth_status(job.url, "processing")
+        try:
+            auth_score, red_flags = check_authenticity(job)
+            job.authenticity_score = auth_score
+            job.red_flags = red_flags
+            store.update_authenticity(job.url, auth_score, red_flags)
+            store.set_auth_status(job.url, "completed")
+            verified.append(job)
+        except Exception:
+            store.set_auth_status(job.url, "failed")
+            failed += 1
+
+    msg = f"✅ Verified {len(verified)} jobs ({failed} failed, {len(pending)} pending)"
     print(msg)
     return {"verified": verified, "logs": [msg]}
 
 
 def notify_node(state: AgentState) -> dict:
-    """Send Telegram notifications for worthy jobs."""
-    worthy = [j for j in state["verified"] if j.score >= MIN_SCORE]
+    """Send Telegram notifications for completed, unnotified jobs above threshold."""
+    store = state["store"]
+    worthy = store.get_completed_unnotified(MIN_SCORE)
     notified = notify_jobs(worthy)
     for job in notified:
-        state["store"].mark_notified(job.url)
+        store.mark_notified(job.url)
     msg = f"📨 Sent {len(notified)} notifications ({len(worthy)} scored >= {MIN_SCORE})"
     print(msg)
     return {"notified": notified, "logs": [msg]}

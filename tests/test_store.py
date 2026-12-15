@@ -83,3 +83,62 @@ def test_get_unnotified_min_score():
     assert len(unnotified) == 1
     assert unnotified[0].score == 80
     store.close()
+
+
+def test_eval_status_lifecycle():
+    store = _make_store()
+    store.add(_sample_job())
+    store.mark_passed_filter("https://acme.com/j/1")
+    pending = store.get_pending_scoring()
+    assert len(pending) == 1
+
+    store.set_eval_status("https://acme.com/j/1", "processing")
+    assert len(store.get_pending_scoring()) == 0
+
+    store.set_eval_status("https://acme.com/j/1", "completed")
+    assert len(store.get_pending_scoring()) == 0
+    store.close()
+
+
+def test_auth_status_lifecycle():
+    store = _make_store()
+    store.add(_sample_job())
+    store.mark_passed_filter("https://acme.com/j/1")
+    pending = store.get_pending_auth()
+    assert len(pending) == 1
+
+    store.set_auth_status("https://acme.com/j/1", "completed")
+    assert len(store.get_pending_auth()) == 0
+    store.close()
+
+
+def test_reset_eval_status():
+    store = _make_store()
+    store.add(_sample_job())
+    store.mark_passed_filter("https://acme.com/j/1")
+    store.update_score("https://acme.com/j/1", 80, "Good")
+    store.set_eval_status("https://acme.com/j/1", "completed")
+    assert len(store.get_pending_scoring()) == 0
+
+    store.reset_eval_status()
+    pending = store.get_pending_scoring()
+    assert len(pending) == 1
+    assert pending[0].score == 0
+    store.close()
+
+
+def test_get_completed_unnotified():
+    store = _make_store()
+    store.add(_sample_job(url="https://acme.com/j/1"))
+    store.add(_sample_job(url="https://acme.com/j/2", title="Frontend Intern"))
+    store.mark_passed_filter("https://acme.com/j/1")
+    store.mark_passed_filter("https://acme.com/j/2")
+    store.update_score("https://acme.com/j/1", 80, "Good")
+    store.update_score("https://acme.com/j/2", 30, "Weak")
+    store.set_eval_status("https://acme.com/j/1", "completed")
+    store.set_eval_status("https://acme.com/j/2", "completed")
+
+    worthy = store.get_completed_unnotified(min_score=50)
+    assert len(worthy) == 1
+    assert worthy[0].score == 80
+    store.close()

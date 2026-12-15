@@ -2,7 +2,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch, MagicMock
 
-from jobagent.agent import build_graph, create_agent, ingest_node, dedupe_node, filter_node
+from jobagent.agent import build_graph, create_agent, ingest_node, dedupe_node, filter_node, score_node, verify_node
 from jobagent.models import Job, ScoreResult, AuthenticityResult
 from jobagent.store import JobStore
 
@@ -70,9 +70,61 @@ def test_ingest_node_with_mocked_sources():
         assert len(result["jobs"]) >= 2
 
 
+def test_score_node_processes_pending():
+    store = _make_store()
+    job = Job(company="TestCo", title="Backend Intern", url="https://test.com/1", source="remoteok",
+              location="Remote", description="Node.js Express MongoDB. Freshers welcome.")
+    store.add(job)
+    store.mark_passed_filter(job.url)
+    mock_score = ScoreResult(score=75, reason="Good match")
+
+    with patch("jobagent.scorer.complete_structured", return_value=mock_score):
+        state = {"store": store, "profile": None}
+        result = score_node(state)
+
+    assert len(result["scored"]) == 1
+    assert result["scored"][0].score == 75
+    updated = store.get_all()
+    assert updated[0].score == 75
+    store.close()
+
+
+def test_score_node_skips_completed():
+    store = _make_store()
+    job = Job(company="TestCo", title="Backend Intern", url="https://test.com/1", source="remoteok",
+              location="Remote", description="Node.js")
+    store.add(job)
+    store.mark_passed_filter(job.url)
+    store.set_eval_status(job.url, "completed")
+    store.update_score(job.url, 80, "Already scored")
+
+    with patch("jobagent.scorer.complete_structured") as mock_llm:
+        state = {"store": store, "profile": None}
+        result = score_node(state)
+
+    mock_llm.assert_not_called()
+    assert len(result["scored"]) == 0
+    store.close()
+
+
+def test_verify_node_processes_pending():
+    store = _make_store()
+    job = Job(company="TestCo", title="Backend Intern", url="https://test.com/1", source="remoteok",
+              location="Remote", description="Node.js")
+    store.add(job)
+    store.mark_passed_filter(job.url)
+    mock_auth = AuthenticityResult(authenticity_score=90, red_flags=[])
+
+    with patch("jobagent.authenticity.complete_structured", return_value=mock_auth):
+        state = {"store": store}
+        result = verify_node(state)
+
+    assert len(result["verified"]) == 1
+    assert result["verified"][0].authenticity_score == 90
+    store.close()
+
+
 def test_full_agent_mocked():
-    tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-    tmp.close()
     store = _make_store()
 
     mock_jobs = [
@@ -98,7 +150,7 @@ def test_full_agent_mocked():
          patch("jobagent.notify.TELEGRAM_CHAT_ID", "fake"), \
          patch("jobagent.notify.requests.post", return_value=mock_tg):
         agent = create_agent()
-        result = agent.invoke({"jobs": [], "store": store})
+        result = agent.invoke({"jobs": [], "store": store, "profile": None, "logs": []})
 
     assert len(result["notified"]) == 1
     assert result["notified"][0].score == 80

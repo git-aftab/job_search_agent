@@ -21,14 +21,18 @@ CREATE TABLE IF NOT EXISTS jobs (
     red_flags TEXT DEFAULT '',
     notified INTEGER DEFAULT 0,
     passed_filter INTEGER DEFAULT 0,
+    eval_status TEXT DEFAULT 'pending',
+    auth_status TEXT DEFAULT 'pending',
     created_at TEXT NOT NULL,
     UNIQUE(company, title, url)
 );
 """
 
-MIGRATE_PASSED_FILTER = """
-ALTER TABLE jobs ADD COLUMN passed_filter INTEGER DEFAULT 0;
-"""
+_MIGRATIONS = [
+    "ALTER TABLE jobs ADD COLUMN passed_filter INTEGER DEFAULT 0;",
+    "ALTER TABLE jobs ADD COLUMN eval_status TEXT DEFAULT 'pending';",
+    "ALTER TABLE jobs ADD COLUMN auth_status TEXT DEFAULT 'pending';",
+]
 
 
 class JobStore:
@@ -37,11 +41,12 @@ class JobStore:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute(SCHEMA)
         self.conn.commit()
-        try:
-            self.conn.execute(MIGRATE_PASSED_FILTER)
-            self.conn.commit()
-        except sqlite3.OperationalError:
-            pass
+        for sql in _MIGRATIONS:
+            try:
+                self.conn.execute(sql)
+                self.conn.commit()
+            except sqlite3.OperationalError:
+                pass
 
     def add(self, job: Job) -> bool:
         try:
@@ -90,6 +95,39 @@ class JobStore:
     def clear_passed_filter(self) -> None:
         self.conn.execute("UPDATE jobs SET passed_filter=0")
         self.conn.commit()
+
+    def set_eval_status(self, url: str, status: str) -> None:
+        self.conn.execute("UPDATE jobs SET eval_status=? WHERE url=?", (status, url))
+        self.conn.commit()
+
+    def set_auth_status(self, url: str, status: str) -> None:
+        self.conn.execute("UPDATE jobs SET auth_status=? WHERE url=?", (status, url))
+        self.conn.commit()
+
+    def reset_eval_status(self) -> None:
+        """Reset all jobs to pending scoring (e.g. after profile change)."""
+        self.conn.execute("UPDATE jobs SET eval_status='pending', score=0, score_reason='' WHERE passed_filter=1")
+        self.conn.commit()
+
+    def get_pending_scoring(self) -> list[Job]:
+        rows = self.conn.execute(
+            "SELECT * FROM jobs WHERE passed_filter=1 AND eval_status='pending'"
+        ).fetchall()
+        return [self._row_to_job(r) for r in rows]
+
+    def get_pending_auth(self) -> list[Job]:
+        rows = self.conn.execute(
+            "SELECT * FROM jobs WHERE passed_filter=1 AND auth_status='pending'"
+        ).fetchall()
+        return [self._row_to_job(r) for r in rows]
+
+    def get_completed_unnotified(self, min_score: int = 0) -> list[Job]:
+        rows = self.conn.execute(
+            "SELECT * FROM jobs WHERE passed_filter=1 AND eval_status='completed' "
+            "AND notified=0 AND score>=? ORDER BY score DESC",
+            (min_score,),
+        ).fetchall()
+        return [self._row_to_job(r) for r in rows]
 
     def mark_notified(self, url: str) -> None:
         self.conn.execute("UPDATE jobs SET notified=1 WHERE url=?", (url,))
