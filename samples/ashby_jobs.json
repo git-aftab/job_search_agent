@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "id": "ashby-001",
+      "title": "Backend Intern",
+      "location": "Delhi, India",
+      "employmentType": "Intern",
+      "departmentName": "Engineering",
+      "descriptionPlain": "Join our backend team as an intern. Work with Express.js, MongoDB, and AWS. Great for freshers looking to gain industry experience. 3-month paid internship.",
+      "jobUrl": "https://jobs.ashbyhq.com/fakeashby/ashby-001",
+      "publishedAt": "2026-12-09T10:00:00Z"
+    },
+    {
+      "id": "ashby-002",
+      "title": "DevOps Lead",
+      "location": "Pune, India",
+      "employmentType": "Full-time",
+      "departmentName": "Infrastructure",
+      "descriptionPlain": "5+ years DevOps experience. Kubernetes, Terraform, CI/CD. Lead a team of 4 engineers.",
+      "jobUrl": "https://jobs.ashbyhq.com/fakeashby/ashby-002",
+      "publishedAt": "2026-12-08T10:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "jobs": [
+    {
+      "id": 100001,
+      "title": "Software Engineering Intern",
+      "location": {"name": "Mumbai, India"},
+      "content": "We are looking for a Software Engineering Intern to work on our backend services. Tech stack: Python, Django, PostgreSQL. This is a 6-month internship for current students or recent graduates.",
+      "absolute_url": "https://boards.greenhouse.io/fakecorp/jobs/100001",
+      "updated_at": "2026-12-10T08:00:00Z",
+      "metadata": [
+        {"name": "Employment Type", "value": "Intern"}
+      ]
+    },
+    {
+      "id": 100002,
+      "title": "Senior Backend Engineer",
+      "location": {"name": "San Francisco, CA"},
+      "content": "5+ years of experience required. Lead backend architecture for our payments platform.",
+      "absolute_url": "https://boards.greenhouse.io/fakecorp/jobs/100002",
+      "updated_at": "2026-12-11T08:00:00Z",
+      "metadata": [
+        {"name": "Employment Type", "value": "Full-time"}
+      ]
+    }
+  ]
+}

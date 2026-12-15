@@ -1,0 +1,28 @@
+From: jobs@naukri.com
+To: fakeperson@example.com
+Subject: New jobs matching your profile: Backend Intern
+Date: Mon, 15 Dec 2026 10:00:00 +0530
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+
+<html>
+<body>
+<h2>Jobs matching your profile</h2>
+<div class="job">
+  <h3>Backend Intern at TechStartup India</h3>
+  <p>Location: Bangalore, India</p>
+  <p>TechStartup India is looking for a Backend Intern to join our engineering team.
+  You will work with Node.js, Express, and MongoDB to build REST APIs.
+  Freshers welcome. Stipend: INR 25,000/month.</p>
+  <a href="https://techstartup.in/careers/backend-intern">Apply Now</a>
+</div>
+<div class="job">
+  <h3>Full Stack Developer at QuickHire</h3>
+  <p>Location: Remote</p>
+  <p>QuickHire needs a Full Stack Developer (0-1 years experience).
+  React + Node.js stack. Work on AI-powered recruitment tools.
+  Registration fee: INR 500 (refundable).</p>
+  <a href="https://quickhire.example.com/apply/fs-dev">Apply Now</a>
+</div>
+</body>
+</html>

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "aaa-bbb-ccc-001",
+    "text": "Junior Full Stack Developer",
+    "categories": {
+      "commitment": "Full-time",
+      "location": "Hyderabad, India",
+      "team": "Engineering"
+    },
+    "description": "Looking for a Junior Full Stack Developer (0-1 years). React, Node.js, MongoDB. Freshers with strong fundamentals welcome.",
+    "hostedUrl": "https://jobs.lever.co/fakelevercorp/aaa-bbb-ccc-001",
+    "createdAt": 1733900000000
+  },
+  {
+    "id": "aaa-bbb-ccc-002",
+    "text": "ML Engineer",
+    "categories": {
+      "commitment": "Full-time",
+      "location": "Remote",
+      "team": "AI/ML"
+    },
+    "description": "3+ years experience in ML engineering. PyTorch, TensorFlow, MLOps pipelines.",
+    "hostedUrl": "https://jobs.lever.co/fakelevercorp/aaa-bbb-ccc-002",
+    "createdAt": 1733800000000
+  }
+]
