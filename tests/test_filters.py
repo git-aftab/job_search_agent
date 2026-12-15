@@ -1,5 +1,5 @@
 from jobagent.models import Job
-from jobagent.filters import passes_filter, filter_jobs
+from jobagent.filters import passes_filter, filter_jobs, _is_senior_title
 
 
 def _job(**kw) -> Job:
@@ -48,3 +48,28 @@ def test_filter_jobs_list():
     assert len(result) == 2
     assert result[0].title == "Backend Intern"
     assert result[1].title == "Junior React Dev"
+
+
+def test_senior_title_blocked():
+    assert _is_senior_title("Senior Software Engineer") is True
+    assert _is_senior_title("Lead Backend Developer") is True
+    assert _is_senior_title("Engineering Manager") is True
+    assert _is_senior_title("Principal Engineer") is True
+    assert _is_senior_title("Staff Engineer") is True
+
+
+def test_entry_level_title_not_blocked():
+    assert _is_senior_title("Junior Software Engineer") is False
+    assert _is_senior_title("Backend Intern") is False
+    assert _is_senior_title("Senior Intern Project") is False
+    assert _is_senior_title("Graduate Software Developer") is False
+
+
+def test_productowner_blocked():
+    job = _job(title="Productowner", location="Amsterdam, Netherlands", description="Agile product management")
+    assert passes_filter(job) is False
+
+
+def test_insurance_broker_blocked():
+    job = _job(title="(Senior) Insurance Broker Partner Manager", location="The Hague", description="Insurance")
+    assert passes_filter(job) is False

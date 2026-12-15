@@ -20,9 +20,14 @@ CREATE TABLE IF NOT EXISTS jobs (
     authenticity_score INTEGER DEFAULT 0,
     red_flags TEXT DEFAULT '',
     notified INTEGER DEFAULT 0,
+    passed_filter INTEGER DEFAULT 0,
     created_at TEXT NOT NULL,
     UNIQUE(company, title, url)
 );
+"""
+
+MIGRATE_PASSED_FILTER = """
+ALTER TABLE jobs ADD COLUMN passed_filter INTEGER DEFAULT 0;
 """
 
 
@@ -32,6 +37,11 @@ class JobStore:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute(SCHEMA)
         self.conn.commit()
+        try:
+            self.conn.execute(MIGRATE_PASSED_FILTER)
+            self.conn.commit()
+        except sqlite3.OperationalError:
+            pass
 
     def add(self, job: Job) -> bool:
         try:
@@ -73,6 +83,14 @@ class JobStore:
         )
         self.conn.commit()
 
+    def mark_passed_filter(self, url: str) -> None:
+        self.conn.execute("UPDATE jobs SET passed_filter=1 WHERE url=?", (url,))
+        self.conn.commit()
+
+    def clear_passed_filter(self) -> None:
+        self.conn.execute("UPDATE jobs SET passed_filter=0")
+        self.conn.commit()
+
     def mark_notified(self, url: str) -> None:
         self.conn.execute("UPDATE jobs SET notified=1 WHERE url=?", (url,))
         self.conn.commit()
@@ -97,7 +115,7 @@ class JobStore:
         page: int = 1,
         per_page: int = 20,
     ) -> tuple[list[Job], int]:
-        conditions = ["score >= ?"]
+        conditions = ["passed_filter = 1", "score >= ?"]
         params: list = [min_score]
         if source:
             conditions.append("source = ?")
@@ -120,15 +138,15 @@ class JobStore:
         return [self._row_to_job(r) for r in rows], total
 
     def get_stats(self) -> dict:
-        total = self.conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+        total = self.conn.execute("SELECT COUNT(*) FROM jobs WHERE passed_filter = 1").fetchone()[0]
         today_count = self.conn.execute(
-            "SELECT COUNT(*) FROM jobs WHERE created_at >= date('now')"
+            "SELECT COUNT(*) FROM jobs WHERE passed_filter = 1 AND created_at >= date('now')"
         ).fetchone()[0]
-        avg_score = self.conn.execute("SELECT AVG(score) FROM jobs WHERE score > 0").fetchone()[0] or 0
-        flagged = self.conn.execute("SELECT COUNT(*) FROM jobs WHERE red_flags != ''").fetchone()[0]
+        avg_score = self.conn.execute("SELECT AVG(score) FROM jobs WHERE passed_filter = 1 AND score > 0").fetchone()[0] or 0
+        flagged = self.conn.execute("SELECT COUNT(*) FROM jobs WHERE passed_filter = 1 AND red_flags != ''").fetchone()[0]
 
         sources = {}
-        for row in self.conn.execute("SELECT source, COUNT(*) FROM jobs GROUP BY source").fetchall():
+        for row in self.conn.execute("SELECT source, COUNT(*) FROM jobs WHERE passed_filter = 1 GROUP BY source").fetchall():
             sources[row[0]] = row[1]
 
         return {

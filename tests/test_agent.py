@@ -44,10 +44,15 @@ def test_dedupe_node_filters_duplicates():
 
 
 def test_filter_node():
-    state = {"new_jobs": _mock_jobs()}
+    store = _make_store()
+    jobs = _mock_jobs()
+    for job in jobs:
+        store.add(job)
+    state = {"new_jobs": jobs, "store": store, "profile": None}
     result = filter_node(state)
     assert len(result["filtered"]) == 1
     assert result["filtered"][0].title == "Backend Intern"
+    store.close()
 
 
 def test_ingest_node_with_mocked_sources():

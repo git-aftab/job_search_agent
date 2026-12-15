@@ -112,16 +112,26 @@ def dedupe_node(state: AgentState) -> dict:
 
 
 def filter_node(state: AgentState) -> dict:
-    """Apply keyword/location/seniority filters."""
+    """Apply keyword/location/seniority filters on ALL stored jobs."""
+    store = state["store"]
     profile = state.get("profile")
+
+    all_jobs = store.get_all()
+    store.clear_passed_filter()
+
     if profile:
-        filtered = filter_jobs_with_profile(state["new_jobs"], profile)
+        passed = filter_jobs_with_profile(all_jobs, profile)
     else:
-        filtered = filter_jobs(state["new_jobs"])
-    dropped = len(state["new_jobs"]) - len(filtered)
-    msg = f"🏷️  {len(filtered)} passed filters (dropped {dropped})"
+        passed = filter_jobs(all_jobs)
+
+    for job in passed:
+        store.mark_passed_filter(job.url)
+
+    new_passed = [j for j in state["new_jobs"] if any(p.url == j.url for p in passed)]
+    dropped = len(all_jobs) - len(passed)
+    msg = f"🏷️  {len(passed)} passed filters (dropped {dropped} from {len(all_jobs)} total)"
     print(msg)
-    return {"filtered": filtered, "logs": [msg]}
+    return {"filtered": new_passed, "logs": [msg]}
 
 
 def score_node(state: AgentState) -> dict:

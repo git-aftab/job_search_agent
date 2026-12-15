@@ -24,6 +24,8 @@ def _seed_jobs(db_path: Path):
     store.add(Job(company="TestCo", title="Frontend Dev", url="https://test.com/2", source="lever",
                   location="Remote", description="React", score=60, score_reason="OK",
                   authenticity_score=70, red_flags=["free-mail contact"]))
+    store.mark_passed_filter("https://acme.com/1")
+    store.mark_passed_filter("https://test.com/2")
     store.close()
 
 
