@@ -22,14 +22,12 @@ EXCLUDE_TITLE_PATTERNS = [
 ]
 
 WANTED_STACK = [
-    "node", "express", "mongodb", "react", "javascript", "typescript",
-    "python", "django", "flask", "machine learning",
-    "full stack", "full-stack", "backend", "back-end", "front-end", "frontend",
-    "software engineer", "software developer", "sde", "web developer",
+    "engineer", "engineering", "developer", "analyst", "designer", "technician",
+    "scientist", "researcher", "programmer", "architect",
 ]
 
 WANTED_STACK_REGEX = [
-    r"\bai\b", r"\bml\b",
+    r"\bai\b", r"\bml\b", r"\bcad\b", r"\biot\b",
 ]
 
 WANTED_LOCATIONS = [

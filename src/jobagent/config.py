@@ -37,18 +37,18 @@ ASHBY_COMPANIES: list[str] = ["cloudflare"]
 # --- Pipeline ---
 MIN_SCORE: int = int(os.getenv("MIN_SCORE", "50"))
 SEARCH_QUERIES: list[str] = [
-    "backend intern india",
-    "fullstack fresher remote",
-    "software engineer intern india",
-    "junior developer react node",
-    "entry level backend developer",
+    "engineering intern",
+    "entry level engineer",
+    "fresher engineer remote",
+    "junior engineer intern",
+    "graduate engineer trainee",
 ]
 
-# --- Candidate Profile ---
+# --- Candidate Profile (fallback when no profile is saved) ---
 CANDIDATE_PROFILE: str = (
-    "Candidate profile: fresher/intern looking for backend or full-stack roles. "
-    "Stack: Node.js, Express, MongoDB, React, AI/ML integrations. "
-    "Location: India or remote. Exclude: 3+ years experience, paid training, registration fees."
+    "Candidate profile: fresher/intern looking for entry-level engineering roles. "
+    "Open to any engineering discipline. "
+    "Location: anywhere. Exclude: 3+ years experience, paid training, registration fees."
 )
 
 # --- Paths ---

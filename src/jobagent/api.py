@@ -53,6 +53,7 @@ def get_profile():
 
 
 class ProfileUpdate(BaseModel):
+    engineering_discipline: str = "Software"
     skills: list[str] = []
     roles: list[str] = []
     experience_level: str = "fresher"

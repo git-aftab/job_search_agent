@@ -12,6 +12,7 @@ Job:
 - Location: {location}
 - Description: {description}
 
+Consider: discipline relevance, skill overlap, seniority match, and location fit.
 Score 0-100 and give a one-line reason."""
 
 

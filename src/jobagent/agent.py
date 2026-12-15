@@ -43,11 +43,30 @@ class AgentState(TypedDict):
 
 # --- Graph nodes ---
 
+_DISCIPLINE_REMOTIVE_CATEGORIES: dict[str, list[str]] = {
+    "Software": ["software-dev"],
+    "Data": ["data", "software-dev"],
+    "Robotics": ["software-dev"],
+    "Electronics": ["software-dev"],
+}
+
+_DISCIPLINE_MUSE_CATEGORIES: dict[str, list[str]] = {
+    "Software": ["Engineering"],
+    "Data": ["Data and Analytics", "Engineering"],
+    "Mechanical": ["Engineering"],
+    "Electrical": ["Engineering"],
+    "Civil": ["Engineering"],
+    "Chemical": ["Engineering", "Science and Engineering"],
+    "Environmental": ["Engineering", "Science and Engineering"],
+}
+
+
 def ingest_node(state: AgentState) -> dict:
     """Fetch jobs from all configured live sources."""
     jobs: list[Job] = []
     profile = state.get("profile")
     queries = profile.to_search_queries() if profile else SEARCH_QUERIES
+    discipline = profile.engineering_discipline if profile else "Software"
 
     for query in queries:
         try:
@@ -60,20 +79,24 @@ def ingest_node(state: AgentState) -> dict:
         except Exception:
             pass
 
-    try:
-        jobs.extend(remotive.fetch("software-dev"))
-    except Exception:
-        pass
+    remotive_cats = _DISCIPLINE_REMOTIVE_CATEGORIES.get(discipline, ["software-dev"])
+    for cat in remotive_cats:
+        try:
+            jobs.extend(remotive.fetch(cat))
+        except Exception:
+            pass
 
     try:
         jobs.extend(arbeitnow.fetch())
     except Exception:
         pass
 
-    try:
-        jobs.extend(themuse.fetch(category="Engineering", level="Entry Level"))
-    except Exception:
-        pass
+    muse_cats = _DISCIPLINE_MUSE_CATEGORIES.get(discipline, ["Engineering"])
+    for cat in muse_cats:
+        try:
+            jobs.extend(themuse.fetch(category=cat, level="Entry Level"))
+        except Exception:
+            pass
 
     for company in GREENHOUSE_COMPANIES:
         try:
