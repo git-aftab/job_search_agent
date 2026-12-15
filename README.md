@@ -1,16 +1,26 @@
 # Job Agent
 
-An AI-powered job hunting agent that finds internship and fresher software roles, scores them against your profile, checks company authenticity, and notifies you via Telegram.
+An AI-powered job hunting agent that finds **internship and fresher software roles**, scores them against your profile, checks company authenticity, and notifies you via Telegram.
 
-Built with **LangChain**, **LangGraph**, and **Groq** (Llama 3.3 70B).
+Built with **LangChain**, **LangGraph**, **Groq** (Llama 3.3 70B), **FastAPI**, and **Next.js**.
 
 ## How It Works
 
 ```
-Ingest (9 sources) → Dedupe (SQLite) → Filter → Score (LLM) → Verify Authenticity → Notify (Telegram)
+Ingest (9 sources) → Dedupe (SQLite) → Filter (seniority + profile) → Score (LLM) → Verify Authenticity → Notify (Telegram)
 ```
 
-The pipeline is orchestrated as a **LangGraph StateGraph** — each step is a graph node. It's idempotent: re-runs skip already-seen jobs and already-notified ones.
+The pipeline is orchestrated as a **LangGraph StateGraph** — each step is a graph node. It's idempotent: re-runs skip already-seen jobs and already-notified ones. Only intern/fresher/entry-level roles pass the filter — senior, lead, manager, and other experienced titles are blocked.
+
+## Features
+
+- **Profile-driven filtering** — set your skills, roles, locations, and experience level from the UI; the pipeline adapts dynamically
+- **Resume upload** — upload a PDF resume and the LLM auto-extracts your skills/roles/experience
+- **9 job sources** — RemoteOK, Remotive, Arbeitnow, The Muse, JSearch (LinkedIn/Indeed), Greenhouse, Lever, Ashby, Gmail alerts
+- **LLM scoring** — each job scored 0-100 against your profile using structured output
+- **Authenticity checking** — rule-based + LLM detection of scams, fees, fake listings
+- **Telegram notifications** — high-scoring jobs sent to your phone
+- **Web dashboard** — browse, filter, and sort all discovered jobs
 
 ## Job Sources
 
@@ -32,6 +42,7 @@ The pipeline is orchestrated as a **LangGraph StateGraph** — each step is a gr
 
 - Python 3.11+
 - [uv](https://github.com/astral-sh/uv) (recommended) or pip
+- Node.js 18+ and npm (for frontend)
 
 ### Setup
 
@@ -40,10 +51,15 @@ The pipeline is orchestrated as a **LangGraph StateGraph** — each step is a gr
 git clone <your-repo-url>
 cd jobagent
 
-# Create virtual environment and install
+# Install backend
 uv venv
 source .venv/bin/activate
 uv pip install -e ".[dev]"
+
+# Install frontend
+cd frontend
+npm install
+cd ..
 
 # Configure credentials
 cp .env.example .env
@@ -52,8 +68,25 @@ cp .env.example .env
 
 ### Run
 
+You need two terminals:
+
+**Terminal 1 — Backend (FastAPI):**
 ```bash
-# Run the full pipeline
+uv run uvicorn jobagent.api:app --reload --port 8000
+```
+
+**Terminal 2 — Frontend (Next.js):**
+```bash
+cd frontend
+npm run dev
+```
+
+Then open **http://localhost:3000** in your browser.
+
+The frontend proxies `/api/*` requests to the FastAPI backend at `:8000`.
+
+**CLI-only (no frontend):**
+```bash
 python -m jobagent.run
 ```
 
@@ -63,7 +96,28 @@ python -m jobagent.run
 python -m pytest tests/ -v
 ```
 
-All 64 tests run with mocked APIs — no real network calls or API keys needed.
+All 84 tests run with mocked APIs — no real network calls or API keys needed.
+
+## Frontend Pages
+
+### Dashboard (`/`)
+- Stats bar: total jobs, new today, avg score, flagged
+- Job card grid with match score, authenticity score, source badge, red flags
+- Filter by source, sort by score/date/authenticity, min score slider
+- Pagination
+
+### Profile (`/profile`)
+- Skills tag input (type and press Enter)
+- Preferred roles (Backend, Frontend, Full Stack, Data Science, DevOps, ML/AI, Mobile, QA)
+- Experience level (Fresher, 0-1 years, 1-2 years)
+- Location preferences
+- Exclude keywords (pre-filled with "paid training", "registration fee", "security deposit")
+- Resume PDF upload — LLM extracts profile details automatically
+
+### Settings (`/settings`)
+- Run Pipeline button with live log output
+- Pipeline status indicator and last run timestamp
+- Configuration display: LLM provider, model, min score, Telegram status
 
 ## Configuration
 
@@ -103,26 +157,20 @@ uv pip install langchain-openai    # for OpenAI
 uv pip install langchain-anthropic  # for Anthropic
 ```
 
-### Customizing Job Sources
-
-Edit `src/jobagent/config.py` to change:
-
-- **`SEARCH_QUERIES`** — what to search for across sources
-- **`GREENHOUSE_COMPANIES`**, **`LEVER_COMPANIES`**, **`ASHBY_COMPANIES`** — which company boards to scrape
-- **`CANDIDATE_PROFILE`** — the profile used for LLM scoring
-
 ## Project Structure
 
 ```
 src/jobagent/
 ├── config.py           # Central config — API URLs, LLM settings, constants
 ├── models.py           # Job dataclass + Pydantic models for LLM output
-├── store.py            # SQLite storage, deduplicates by (company, title, url)
-├── filters.py          # Keyword/location/seniority hard filters
+├── store.py            # SQLite storage with passed_filter tracking
+├── filters.py          # Seniority exclusion + keyword/location filters
 ├── llm.py              # LangChain LLM wrapper (Groq/OpenAI/Anthropic)
 ├── scorer.py           # LLM-based job scoring (0-100) with structured output
 ├── authenticity.py     # Rule-based + LLM red flag detection
 ├── notify.py           # Telegram message sender
+├── profile.py          # User profile model, store, resume parsing
+├── api.py              # FastAPI REST API for frontend
 ├── agent.py            # LangGraph StateGraph pipeline orchestration
 ├── run.py              # Entry point — builds and invokes the agent
 └── sources/
@@ -136,15 +184,42 @@ src/jobagent/
     ├── ashby.py        # Ashby per-company board API
     └── gmail_alerts.py # Local .eml file parser
 
-tests/                  # 64 tests, all mocked — no network calls
-samples/                # Fake sample data for each source
+frontend/
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx          # Root layout with sidebar
+│   │   ├── page.tsx            # Dashboard — job cards, stats, filters
+│   │   ├── profile/page.tsx    # Profile setup form + resume upload
+│   │   └── settings/page.tsx   # Pipeline trigger + logs + config
+│   ├── components/
+│   │   ├── sidebar.tsx         # Navigation sidebar
+│   │   └── tag-input.tsx       # Reusable tag input component
+│   └── lib/
+│       └── api.ts              # TypeScript API client
+├── next.config.js              # API proxy to FastAPI backend
+├── tailwind.config.ts          # Tailwind CSS config
+└── package.json
+
+tests/                  # 84 tests, all mocked — no network calls
+samples/                # Sample data for each source
 ```
 
 ## Pipeline Details
 
+### Filtering
+
+Jobs are strictly filtered for intern/fresher/entry-level roles:
+- **Title exclusion** — Senior, Lead, Manager, Principal, Staff, Director, Architect, VP are blocked
+- **Entry-level keywords** — intern, fresher, junior, entry level, graduate, trainee, apprentice
+- **Experience exclusion** — jobs requiring 3+ years are dropped
+- **Scam exclusion** — paid training, registration fees, security deposits
+- **Profile-driven** — your skills, locations, and exclude keywords from the profile page
+
+The filter re-evaluates ALL stored jobs each pipeline run, so profile changes apply retroactively.
+
 ### Scoring
 
-The LLM scores each job 0–100 based on the candidate profile. It returns structured JSON via LangChain's `.with_structured_output()`:
+The LLM scores each job 0-100 based on your profile. It returns structured JSON via LangChain's `.with_structured_output()`:
 ```json
 {"score": 82, "reason": "Strong match — Node.js/MongoDB intern role in Bangalore"}
 ```
@@ -172,10 +247,13 @@ Jobs scoring above `MIN_SCORE` (default 50) get sent to Telegram with:
 - **Python 3.11+** — core language
 - **LangChain + LangGraph** — LLM orchestration and pipeline graph
 - **Groq** (default) — fast, free-tier LLM inference
+- **FastAPI** — REST API backend
 - **SQLite** — local job storage and deduplication
-- **Pydantic** — structured LLM output validation
+- **Pydantic** — structured LLM output validation and profile model
+- **Next.js 14** — React frontend with App Router
+- **TailwindCSS** — UI styling
 - **Requests** — HTTP client for job APIs
-- **pytest** — testing framework
+- **pytest** — testing framework (84 tests)
 
 ## License
 
